@@ -139,7 +139,7 @@ function dlabel(s){var p=s.split('-'),d=new Date(+p[0],+p[1]-1,+p[2]);var w=['Ch
 function uid(){return 'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 
 /* ---------- dữ liệu ---------- */
-var N=window.Native||null,APPV='5';
+var N=window.Native||null,APPV='6';
 function saveLocal(){var j=JSON.stringify(S.items);try{localStorage.setItem(LS,j)}catch(e){}
   if(N){S.saveBad=!N.save(j);paint()}}
 function loadLocal(){try{var v=JSON.parse((N&&N.load())||localStorage.getItem(LS)||'[]');if(Array.isArray(v))S.items=v.map(norm)}catch(e){}}
@@ -260,7 +260,7 @@ function monthNav(){
 }
 function vThang(){
   var out=inMonth(S.month,'chi'),inc=inMonth(S.month,'thu'),so=sum(out),si=sum(inc);
-  var h='<div class="row"><h1 class="sp">QL chi tiêu</h1><span class="mute" id="stat" style="font-size:11px">'+statText()+'</span></div>'+monthNav()+budgetCard(so,out)+inbox();
+  var h='<div class="row"><h1 class="sp">QL chi tiêu</h1><span class="mute" id="stat" style="font-size:11px">'+statText()+'</span></div><div class="mute" id="now" style="margin:-6px 2px 12px">'+nowText()+'</div>'+monthNav()+budgetCard(so,out)+inbox();
   h+='<div class="card"><div class="mute">Tổng chi tháng này</div><div class="big out">'+money(so)+'</div><div class="mute">Tháng trước '+money(sum(inMonth(shiftM(S.month,-1),'chi')))+' · '+dtxt(so-sum(inMonth(shiftM(S.month,-1),'chi')))+'</div>'
    +'<div class="grid3" style="margin-top:12px"><div class="stat"><div class="mute">Thu</div><div class="v in">'+money(si)+'</div></div>'
    +'<div class="stat"><div class="mute">Còn lại</div><div class="v">'+money(si-so)+'</div></div>'
@@ -279,6 +279,24 @@ function vThang(){
   });
   return h+'</div>';
 }
+function nowText(){var d=new Date();return 'Hôm nay: '+dlabel(today())+' · '+pad(d.getHours())+':'+pad(d.getMinutes())}
+/* theo ngày giờ của điện thoại: sang ngày, tháng, năm mới thì màn hình tự chuyển theo */
+var seen=today();
+function tick(){
+  var t=today(),e;
+  if(t!==seen){
+    var om=seen.slice(0,7),nm=t.slice(0,7);
+    if(S.month===om)S.month=nm;
+    if(S.year===+om.slice(0,4))S.year=+nm.slice(0,4);
+    if(om!==nm&&S.b===om){if(S.a===shiftM(om,-1))S.a=shiftM(nm,-1);S.b=nm}
+    e=$('f_date');if(e&&S.form&&!S.form.id&&!S.form.dateSet&&e.value===seen){e.value=t;S.form.date=t}
+    seen=t;
+    if(S.tab!=='khac')render();
+  }
+  e=$('now');if(e)e.textContent=nowText();
+}
+setInterval(tick,5000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)tick()});
 function getBudget(){var b=S.items.find(function(x){return x.type==='cfg'&&x.id==='budget'});return b?b.amount:0}
 function daysInM(k){var p=k.split('-');return new Date(+p[0],+p[1],0).getDate()}
 function budgetCard(so,out){
@@ -475,6 +493,7 @@ document.addEventListener('click',function(e){
   if(t.dataset.m){S.month=shiftM(S.month,+t.dataset.m);render();return}
   if(t.dataset.y){S.year+=+t.dataset.y;render();return}
   if(t.dataset.edit){openForm(t.dataset.edit);return}
+  tick();
   if(t.id==='fab'){openForm(null);return}
   if(t.dataset.type&&S.form){S.form.amount=readAmt();S.form.date=$('f_date').value;S.form.note=$('f_note').value;S.form.type=t.dataset.type;S.form.cat=t.dataset.type==='chi'?'an':'luong';drawForm();return}
   if(t.dataset.cat&&S.form){S.form.cat=t.dataset.cat;[].forEach.call(document.querySelectorAll('.chip'),function(c){c.classList.toggle('on',c===t)});var hd=$('f_head');if(hd)hd.textContent=CATS[t.dataset.cat].e+' '+CATS[t.dataset.cat].n;if(!readAmt()){var a=$('f_amt');if(a)a.focus()}return}
@@ -504,6 +523,7 @@ document.addEventListener('input',function(e){
   }
 });
 document.addEventListener('change',function(e){
+  if(e.target.id==='f_date'&&S.form)S.form.dateSet=true;
   if(e.target.id==='selA'){S.a=e.target.value;render()}
   if(e.target.id==='selB'){S.b=e.target.value;render()}
 });
